@@ -1,14 +1,15 @@
 package com.scrumdapp.checkpointservice.services
 
-import com.scrumdapp.checkpointservice.errors.BadRequestException
-import com.scrumdapp.checkpointservice.errors.ForbiddenException
 import com.scrumdapp.checkpointservice.dto.CheckpointPatchDto
 import com.scrumdapp.checkpointservice.dto.CheckpointResponseDto
 import com.scrumdapp.checkpointservice.entities.CheckpointSession
-import com.scrumdapp.checkpointservice.kafka.KafkaService
+import com.scrumdapp.checkpointservice.errors.BadRequestException
+import com.scrumdapp.checkpointservice.errors.ForbiddenException
 import com.scrumdapp.checkpointservice.mappers.applyPatch
 import com.scrumdapp.checkpointservice.mappers.toDto
 import com.scrumdapp.checkpointservice.repository.CheckpointRepository
+import com.scrumdapp.pkgs.kafka.KafkaService
+import com.scrumdapp.pkgs.kafka.messages.checkpoints.CheckpointUpdatedV1
 import org.springframework.stereotype.Service
 import java.time.Duration
 import java.time.LocalDate
@@ -40,6 +41,18 @@ class CheckPointService(
         }
 
         checkpoint = checkpointRepository.save(checkpoint.applyPatch(dto))
+
+        kafkaService.send(CheckpointUpdatedV1(
+            checkpoint.id,
+            checkpoint.checkpointSession.id,
+            checkpoint.checkpointSession.groupId,
+            checkpoint.checkpointSession.groupUserId,
+            checkpoint.presence,
+            checkpoint.stars,
+            checkpoint.comment,
+            checkpoint.impediment
+        ))
+
         return checkpoint.toDto()
     }
 

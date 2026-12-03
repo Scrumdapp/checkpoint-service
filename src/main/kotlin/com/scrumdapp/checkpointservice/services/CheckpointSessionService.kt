@@ -8,13 +8,13 @@ import com.scrumdapp.checkpointservice.dto.SessionResponseDto
 import com.scrumdapp.checkpointservice.entities.Checkpoint
 import com.scrumdapp.checkpointservice.errors.BadRequestException
 import com.scrumdapp.checkpointservice.groups.GroupRequestService
-import com.scrumdapp.checkpointservice.kafka.KafkaService
-import com.scrumdapp.checkpointservice.kafka.messages.CheckpointSessionCreatedV1
 import com.scrumdapp.checkpointservice.mappers.toDto
 import com.scrumdapp.checkpointservice.mappers.toEntity
 import com.scrumdapp.checkpointservice.repository.CheckpointNamesRepository
 import com.scrumdapp.checkpointservice.repository.CheckpointRepository
 import com.scrumdapp.checkpointservice.repository.CheckpointSessionRepository
+import com.scrumdapp.pkgs.kafka.KafkaService
+import com.scrumdapp.pkgs.kafka.messages.checkpoints.CheckpointSessionCreatedV1
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.stereotype.Service
 import java.time.LocalDate
@@ -126,7 +126,15 @@ class CheckpointSessionService(
             checkpointRepository.save(Checkpoint(session, groupUser.user_id))
         }
 
-        kafkaService.send(CheckpointSessionCreatedV1(session.groupId, session.id))
+        kafkaService.send(CheckpointSessionCreatedV1(
+            session.id,
+            session.groupId,
+            session.groupUserId,
+            session.createdDate,
+            session.startTime,
+            session.durationMinutes,
+            session.name!!
+        ))
 
         return session.toDto()
     }
