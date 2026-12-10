@@ -8,6 +8,7 @@ import com.scrumdapp.checkpointservice.dto.SessionResponseDto
 import com.scrumdapp.checkpointservice.entities.Checkpoint
 import com.scrumdapp.checkpointservice.errors.BadRequestException
 import com.scrumdapp.checkpointservice.groups.GroupRequestService
+import com.scrumdapp.checkpointservice.mappers.MessageMappers
 import com.scrumdapp.checkpointservice.mappers.toDto
 import com.scrumdapp.checkpointservice.mappers.toEntity
 import com.scrumdapp.checkpointservice.repository.CheckpointNamesRepository
@@ -126,15 +127,7 @@ class CheckpointSessionService(
             checkpointRepository.save(Checkpoint(session, groupUser.user_id))
         }
 
-        kafkaService.send(CheckpointSessionCreatedV1(
-            session.id,
-            session.groupId,
-            session.groupUserId,
-            session.createdDate,
-            session.startTime,
-            session.durationMinutes,
-            session.name!!
-        ))
+        kafkaService.send(MessageMappers.createCheckpointSessionCreatedV1(session))
 
         return session.toDto()
     }
