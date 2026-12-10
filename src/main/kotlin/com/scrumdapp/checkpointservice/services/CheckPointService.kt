@@ -1,13 +1,17 @@
 package com.scrumdapp.checkpointservice.services
 
-import com.scrumdapp.checkpointservice.errors.BadRequestException
-import com.scrumdapp.checkpointservice.errors.ForbiddenException
 import com.scrumdapp.checkpointservice.dto.CheckpointPatchDto
 import com.scrumdapp.checkpointservice.dto.CheckpointResponseDto
 import com.scrumdapp.checkpointservice.entities.CheckpointSession
+import com.scrumdapp.checkpointservice.errors.BadRequestException
+import com.scrumdapp.checkpointservice.errors.ForbiddenException
+import com.scrumdapp.checkpointservice.mappers.MessageMappers
 import com.scrumdapp.checkpointservice.mappers.applyPatch
 import com.scrumdapp.checkpointservice.mappers.toDto
 import com.scrumdapp.checkpointservice.repository.CheckpointRepository
+import com.scrumdapp.pkgs.kafka.KafkaService
+import com.scrumdapp.pkgs.kafka.messages.checkpoints.CheckpointUpdatedV1
+import org.hibernate.pretty.MessageHelper
 import org.springframework.stereotype.Service
 import java.time.Duration
 import java.time.LocalDate
@@ -15,6 +19,7 @@ import java.time.LocalTime
 
 @Service
 class CheckPointService(
+    private val kafkaService: KafkaService,
     private val checkpointRepository: CheckpointRepository,
 ) {
 
@@ -27,7 +32,7 @@ class CheckPointService(
             throw BadRequestException(message = "Could not find checkpoint")
         }
 
-        val checkpoint = checkpoints.first()
+        var checkpoint = checkpoints.first()
 
         if (!checkSessionAge(checkpoint.checkpointSession)) {
             throw BadRequestException(message = "Checkpoint with id $sessionId has expired")
@@ -37,7 +42,11 @@ class CheckPointService(
             throw ForbiddenException(message = "Only the owner of a session can alter other users checkpoints")
         }
 
-        return checkpointRepository.save(checkpoint.applyPatch(dto)).toDto()
+        checkpoint = checkpointRepository.save(checkpoint.applyPatch(dto))
+
+        kafkaService.send(MessageMappers.createCheckpointUpdatedV1(checkpoint))
+
+        return checkpoint.toDto()
     }
 
     fun findAllBySessionId(sessionId: Long, groupId: Long): List<CheckpointResponseDto> {

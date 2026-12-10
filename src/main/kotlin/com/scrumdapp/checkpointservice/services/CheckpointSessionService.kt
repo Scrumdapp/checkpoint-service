@@ -8,11 +8,14 @@ import com.scrumdapp.checkpointservice.dto.SessionResponseDto
 import com.scrumdapp.checkpointservice.entities.Checkpoint
 import com.scrumdapp.checkpointservice.errors.BadRequestException
 import com.scrumdapp.checkpointservice.groups.GroupRequestService
+import com.scrumdapp.checkpointservice.mappers.MessageMappers
 import com.scrumdapp.checkpointservice.mappers.toDto
 import com.scrumdapp.checkpointservice.mappers.toEntity
 import com.scrumdapp.checkpointservice.repository.CheckpointNamesRepository
 import com.scrumdapp.checkpointservice.repository.CheckpointRepository
 import com.scrumdapp.checkpointservice.repository.CheckpointSessionRepository
+import com.scrumdapp.pkgs.kafka.KafkaService
+import com.scrumdapp.pkgs.kafka.messages.checkpoints.CheckpointSessionCreatedV1
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.stereotype.Service
 import java.time.LocalDate
@@ -21,6 +24,7 @@ import java.time.YearMonth
 
 @Service
 class CheckpointSessionService(
+    private val kafkaService: KafkaService,
     private val checkpointSessionRepository: CheckpointSessionRepository,
     private val checkpointRepository: CheckpointRepository,
     private val checkpointNamesRepository: CheckpointNamesRepository,
@@ -122,6 +126,8 @@ class CheckpointSessionService(
             if (groupUser.is_ghost) continue
             checkpointRepository.save(Checkpoint(session, groupUser.user_id))
         }
+
+        kafkaService.send(MessageMappers.createCheckpointSessionCreatedV1(session))
 
         return session.toDto()
     }
